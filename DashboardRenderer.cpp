@@ -1,5 +1,8 @@
 #include "DashboardRenderer.h"
 
+#include <Fonts/FreeSansBold12pt7b.h>
+#include <Fonts/FreeSans12pt7b.h>
+#include <Fonts/FreeSansBold24pt7b.h>
 #include <GxEPD2_BW.h>
 
 namespace {
@@ -7,12 +10,13 @@ constexpr int16_t kBorderOffset = 1;
 constexpr int16_t kLeftPanelWidth = 200;
 constexpr int16_t kHorizontalDividerY = 150;
 constexpr int16_t kHeaderDayBaseline = 40;
-constexpr int16_t kHeaderDateBaseline = 65;
+constexpr int16_t kHeaderDateBaseline = 70;
 constexpr int16_t kHeaderTimeBaseline = 125;
 constexpr int16_t kWeatherTempBaseline = 110;
 constexpr int16_t kWeatherDescBaseline = 132;
 constexpr int16_t kQuoteFirstLineY = 210;
 constexpr int16_t kQuoteSecondLineY = 240;
+constexpr int16_t kQuoteSidePadding = 18;
 constexpr const char* kQuoteText =
     "Be yourself; everyone else is already taken.";
 constexpr const char* kQuoteAuthor = "- Oscar Wilde";
@@ -50,17 +54,17 @@ void DashboardRenderer::DrawHeader(const UtcHeaderLabels& labels) {
   const int16_t leftX0 = kBorderOffset + 1;
   const int16_t leftX1 = kLeftPanelWidth - 1;
 
-  SetDefaultFont(2);
+  display_.setFont(&FreeSansBold12pt7b);
   int16_t x = CenterTextXInBox(labels.dayLine, leftX0, leftX1);
   display_.setCursor(x, kHeaderDayBaseline);
   display_.print(labels.dayLine);
 
-  SetDefaultFont(2);
+  display_.setFont(&FreeSans12pt7b);
   x = CenterTextXInBox(labels.dateLine, leftX0, leftX1);
   display_.setCursor(x, kHeaderDateBaseline);
   display_.print(labels.dateLine);
 
-  SetDefaultFont(4);
+  display_.setFont(&FreeSansBold24pt7b);
   x = CenterTextXInBox(labels.timeLine, leftX0, leftX1);
   display_.setCursor(x, kHeaderTimeBaseline);
   display_.print(labels.timeLine);
@@ -78,38 +82,90 @@ void DashboardRenderer::DrawWeatherBlock(const WeatherInfo& weather) {
   }
   const int16_t iconY = kBorderOffset + 10;
   display_.drawBitmap(iconX, iconY, icon.data, icon.width, icon.height,
-                      GxEPD_BLACK);
+                      GxEPD_WHITE, GxEPD_BLACK);
 
-  SetDefaultFont(3);
-  String tempText = String(weather.temperatureC, 0) + "C";
+  display_.setFont(&FreeSans12pt7b);
+  String tempText = String(weather.temperatureC, 0) + "c";
   int16_t tempX = CenterTextXInBox(tempText, rightX0, rightX1);
   display_.setCursor(tempX, kWeatherTempBaseline);
   display_.print(tempText);
 
-  SetDefaultFont(2);
+  display_.setFont(&FreeSansBold12pt7b);
   int16_t descX = CenterTextXInBox(weather.description, rightX0, rightX1);
   display_.setCursor(descX, kWeatherDescBaseline);
   display_.print(weather.description);
 }
 
+
 void DashboardRenderer::DrawQuoteBlock() {
-  const int16_t quoteX0 = kBorderOffset + 1;
-  const int16_t quoteX1 = display_.width() - kBorderOffset - 1;
+  const int16_t quoteX0 = kBorderOffset + kQuoteSidePadding;
+  const int16_t quoteX1 = display_.width() - kBorderOffset - kQuoteSidePadding;
+  const int16_t maxWidth = quoteX1 - quoteX0;
+  const int16_t lineHeight = 28; // adjust to match FreeSans12pt7b line height
 
-  SetDefaultFont(2);
-  int16_t textX = CenterTextXInBox(kQuoteText, quoteX0, quoteX1);
-  display_.setCursor(textX, kQuoteFirstLineY);
-  display_.print(kQuoteText);
+  display_.setFont(&FreeSans12pt7b);
 
-  SetDefaultFont(2);
-  textX = CenterTextXInBox(kQuoteAuthor, quoteX0, quoteX1);
-  display_.setCursor(textX, kQuoteSecondLineY);
+  // Draw wrapped + centered quote text, returns the Y after last line
+  int16_t nextY = DrawWrappedCentered(kQuoteText, quoteX0, quoteX1, kQuoteFirstLineY, lineHeight);
+
+  // Draw author line below the quote with a small gap
+  nextY += 8; // gap between quote and author
+  int16_t textX = CenterTextXInBox(kQuoteAuthor, quoteX0, quoteX1);
+  display_.setCursor(textX, nextY);
   display_.print(kQuoteAuthor);
 }
 
-void DashboardRenderer::SetDefaultFont(uint8_t textSize) {
-  display_.setFont(nullptr);
-  display_.setTextSize(textSize);
+int16_t DashboardRenderer::DrawWrappedCentered(const char* text, int16_t x0, int16_t x1, int16_t startY, int16_t lineHeight) {
+  const int16_t maxWidth = x1 - x0;
+  char word[64];
+  char line[256] = "";
+  int16_t lineY = startY;
+  const char* ptr = text;
+
+  while (*ptr) {
+    // Extract next word
+    int i = 0;
+    while (*ptr && *ptr != ' ') word[i++] = *ptr++;
+    word[i] = '\0';
+    if (*ptr == ' ') ptr++;
+
+    // Test if word fits on current line
+    char test[256];
+    snprintf(test, sizeof(test), "%s%s%s", line, (line[0] ? " " : ""), word);
+
+    int16_t x1b, y1;
+    uint16_t w, h;
+    display_.getTextBounds(test, x0, lineY, &x1b, &y1, &w, &h);
+
+    if (w > maxWidth && line[0] != '\0') {
+      // Draw current line centered, then start a new one
+      int16_t textX = x0 + (maxWidth - w) / 2;
+
+      // Remeasure just the current line (not test) for accurate centering
+      display_.getTextBounds(line, x0, lineY, &x1b, &y1, &w, &h);
+      textX = x0 + (maxWidth - w) / 2;
+
+      display_.setCursor(textX, lineY);
+      display_.print(line);
+      lineY += lineHeight;
+      strcpy(line, word);
+    } else {
+      strcpy(line, test);
+    }
+  }
+
+  // Draw the last remaining line centered
+  if (line[0]) {
+    int16_t x1b, y1;
+    uint16_t w, h;
+    display_.getTextBounds(line, x0, lineY, &x1b, &y1, &w, &h);
+    int16_t textX = x0 + (maxWidth - w) / 2;
+    display_.setCursor(textX, lineY);
+    display_.print(line);
+    lineY += lineHeight;
+  }
+
+  return lineY;
 }
 
 int16_t DashboardRenderer::CenterTextXInBox(const String& text, int16_t xStart,
@@ -124,3 +180,5 @@ int16_t DashboardRenderer::CenterTextXInBox(const String& text, int16_t xStart,
   }
   return centered;
 }
+
+

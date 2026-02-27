@@ -17,8 +17,7 @@ class DashboardRenderer {
   void DrawHeader(const UtcHeaderLabels& labels);
   void DrawWeatherBlock(const WeatherInfo& weather);
   void DrawQuoteBlock();
-  void SetDefaultFont(uint8_t textSize);
   int16_t CenterTextXInBox(const String& text, int16_t xStart, int16_t xEnd);
-
+int16_t DrawWrappedCentered(const char* text, int16_t x0, int16_t x1, int16_t startY, int16_t lineHeight);
   DisplayDriver& display_;
 };
