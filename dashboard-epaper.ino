@@ -4,7 +4,6 @@
 
 #include "DashboardRenderer.h"
 #include "DisplayConfig.h"
-#include "DummyData.h"
 #include "QuoteFetcher.h"
 #include "TimeUtils.h"
 
@@ -58,15 +57,11 @@ void setup() {
   ConfigureUtcClock();
   const bool wifiReady = EnsureWifiConnected();
 
-  currentWeather = DummyData::GetWeather();
-  currentNews = DummyData::GetNews();
-  currentQuote = DummyData::GetQuote();
-
   Quote fetchedQuote;
   if (wifiReady && quoteFetcher.FetchQuote(fetchedQuote)) {
     currentQuote = fetchedQuote;
   } else {
-    Serial.println("[Main] Quote fetch skipped or failed, using default quote");
+    Serial.println("[Main] Quote fetch skipped or failed; quote section will be blank");
   }
 
   renderer.Render(currentWeather, currentNews, currentQuote);
