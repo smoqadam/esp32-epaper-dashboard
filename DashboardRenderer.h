@@ -11,11 +11,13 @@ class DashboardRenderer {
  public:
   explicit DashboardRenderer(DisplayDriver& display);
 
-  void Render(const WeatherInfo& weather, const NewsFeed& news,
+  void Render(const DateTimeLabels& dateTime, const WeatherInfo& weather,
               const Quote& quote);
+  void UpdateDateTime(const DateTimeLabels& labels);
+  void UpdateQuote(const Quote& quote);
 
  private:
-  void DrawHeader(const UtcHeaderLabels& labels);
+  void DrawDateTime(const DateTimeLabels& labels);
   void DrawWeatherBlock(const WeatherInfo& weather);
   void DrawQuoteBlock(const Quote& quote);
   int16_t CenterTextXInBox(const String& text, int16_t xStart, int16_t xEnd);

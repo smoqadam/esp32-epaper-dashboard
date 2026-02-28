@@ -9,24 +9,21 @@ namespace {
 constexpr int16_t kBorderOffset = 1;
 constexpr int16_t kLeftPanelWidth = 200;
 constexpr int16_t kHorizontalDividerY = 150;
-constexpr int16_t kHeaderDayBaseline = 40;
-constexpr int16_t kHeaderDateBaseline = 70;
-constexpr int16_t kHeaderTimeBaseline = 125;
+constexpr int16_t kDateTimeDayBaseline = 40;
+constexpr int16_t kDateTimeDateBaseline = 70;
+constexpr int16_t kDateTimeTimeBaseline = 125;
 constexpr int16_t kWeatherTempBaseline = 110;
 constexpr int16_t kWeatherDescBaseline = 132;
 constexpr int16_t kQuoteFirstLineY = 210;
-constexpr int16_t kQuoteSecondLineY = 240;
 constexpr int16_t kQuoteSidePadding = 18;
 }
 
 DashboardRenderer::DashboardRenderer(DisplayDriver& display)
     : display_(display) {}
 
-void DashboardRenderer::Render(const WeatherInfo& weather,
-                               const NewsFeed& news,
+void DashboardRenderer::Render(const DateTimeLabels& dateTime,
+                               const WeatherInfo& weather,
                                const Quote& quote) {
-  (void)news;
-  const UtcHeaderLabels utcLabels = GetUtcHeaderLabels();
   display_.setFullWindow();
   display_.firstPage();
   do {
@@ -42,29 +39,64 @@ void DashboardRenderer::Render(const WeatherInfo& weather,
                       kHorizontalDividerY, GxEPD_BLACK);
     display_.drawLine(kBorderOffset, kHorizontalDividerY, rightEdge,
                       kHorizontalDividerY, GxEPD_BLACK);
-    DrawHeader(utcLabels);
+    if (dateTime.valid) {
+      DrawDateTime(dateTime);
+    }
     DrawWeatherBlock(weather);
     DrawQuoteBlock(quote);
   } while (display_.nextPage());
 }
 
-void DashboardRenderer::DrawHeader(const UtcHeaderLabels& labels) {
+void DashboardRenderer::UpdateDateTime(const DateTimeLabels& labels) {
+  const int16_t windowX = kBorderOffset;
+  const int16_t windowY = kBorderOffset;
+  const int16_t windowW = kLeftPanelWidth - kBorderOffset;
+  const int16_t windowH = kHorizontalDividerY - kBorderOffset;
+
+  display_.setPartialWindow(windowX, windowY, windowW, windowH);
+  display_.firstPage();
+  do {
+    display_.fillRect(kBorderOffset + 1, kBorderOffset + 1,
+                      kLeftPanelWidth - (kBorderOffset + 2),
+                      kHorizontalDividerY - (kBorderOffset + 2), GxEPD_WHITE);
+    display_.setTextColor(GxEPD_BLACK);
+    DrawDateTime(labels);
+  } while (display_.nextPage());
+  display_.setFullWindow();
+}
+
+void DashboardRenderer::UpdateQuote(const Quote& quote) {
+  const int16_t fullWidth = display_.width() - (kBorderOffset * 2);
+  const int16_t height = display_.height() - kHorizontalDividerY - kBorderOffset;
+  display_.setPartialWindow(kBorderOffset, kHorizontalDividerY, fullWidth,
+                            height);
+  display_.firstPage();
+  do {
+    display_.fillRect(kBorderOffset + 1, kHorizontalDividerY + 1,
+                      fullWidth - 2, height - 2, GxEPD_WHITE);
+    display_.setTextColor(GxEPD_BLACK);
+    DrawQuoteBlock(quote);
+  } while (display_.nextPage());
+  display_.setFullWindow();
+}
+
+void DashboardRenderer::DrawDateTime(const DateTimeLabels& labels) {
   const int16_t leftX0 = kBorderOffset + 1;
   const int16_t leftX1 = kLeftPanelWidth - 1;
 
   display_.setFont(&FreeSansBold12pt7b);
   int16_t x = CenterTextXInBox(labels.dayLine, leftX0, leftX1);
-  display_.setCursor(x, kHeaderDayBaseline);
+  display_.setCursor(x, kDateTimeDayBaseline);
   display_.print(labels.dayLine);
 
   display_.setFont(&FreeSans12pt7b);
   x = CenterTextXInBox(labels.dateLine, leftX0, leftX1);
-  display_.setCursor(x, kHeaderDateBaseline);
+  display_.setCursor(x, kDateTimeDateBaseline);
   display_.print(labels.dateLine);
 
   display_.setFont(&FreeSansBold24pt7b);
   x = CenterTextXInBox(labels.timeLine, leftX0, leftX1);
-  display_.setCursor(x, kHeaderTimeBaseline);
+  display_.setCursor(x, kDateTimeTimeBaseline);
   display_.print(labels.timeLine);
 }
 

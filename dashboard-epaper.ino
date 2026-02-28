@@ -6,22 +6,24 @@
 #include "DisplayConfig.h"
 #include "QuoteFetcher.h"
 #include "TimeUtils.h"
+#include "secrets.h"
 
 DisplayDriver display(GxEPD2_420_GDEY042T81(DisplayPins::kCS, DisplayPins::kDC,
                                             DisplayPins::kRST, DisplayPins::kBUSY));
 
 DashboardRenderer renderer(display);
-WeatherInfo currentWeather;
-NewsFeed currentNews;
-Quote currentQuote;
+WeatherInfo currentWeather{};
+Quote currentQuote{};
+DateTimeLabels currentDateTime{};
 QuoteFetcher quoteFetcher;
+bool dateTimeInitialized = false;
+bool dashboardRendered = false;
+unsigned long lastDateTimePollMs = 0;
 
 namespace {
-const char* kWifiSsid = "WIFI_SSID";
-const char* kWifiPassword = "WIFI_PASS";
 constexpr uint8_t kWifiMaxAttempts = 40;
 constexpr uint32_t kWifiRetryDelayMs = 500;
-} 
+}  // namespace
 
 bool EnsureWifiConnected() {
   if (WiFi.status() == WL_CONNECTED) {
@@ -29,8 +31,8 @@ bool EnsureWifiConnected() {
   }
 
   WiFi.mode(WIFI_STA);
-  WiFi.begin(kWifiSsid, kWifiPassword);
-  Serial.printf("[WiFi] Connecting to %s", kWifiSsid);
+  WiFi.begin(Secrets::kWifiSsid, Secrets::kWifiPassword);
+  Serial.printf("[WiFi] Connecting to %s", Secrets::kWifiSsid);
 
   uint8_t attempts = 0;
   while (WiFi.status() != WL_CONNECTED && attempts < kWifiMaxAttempts) {
@@ -49,13 +51,33 @@ bool EnsureWifiConnected() {
   return false;
 }
 
+void SyncDateTimeLabels() {
+  DateTimeLabels labels = GetDateTimeLabels();
+  if (!labels.valid) {
+    return;
+  }
+
+  const bool changed = !dateTimeInitialized ||
+                       labels.dayLine != currentDateTime.dayLine ||
+                       labels.dateLine != currentDateTime.dateLine ||
+                       labels.timeLine != currentDateTime.timeLine;
+  if (!changed) {
+    return;
+  }
+
+  currentDateTime = labels;
+  dateTimeInitialized = true;
+  if (dashboardRendered) {
+    renderer.UpdateDateTime(currentDateTime);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
-  // Keep the panel in its default (landscape) orientation and use the
-  // initialization pattern known to work on this hardware.
   display.init(115200, true, 2, false);
-  ConfigureUtcClock();
   const bool wifiReady = EnsureWifiConnected();
+  ConfigureLocalClock();
+  SyncDateTimeLabels();
 
   Quote fetchedQuote;
   if (wifiReady && quoteFetcher.FetchQuote(fetchedQuote)) {
@@ -64,9 +86,15 @@ void setup() {
     Serial.println("[Main] Quote fetch skipped or failed; quote section will be blank");
   }
 
-  renderer.Render(currentWeather, currentNews, currentQuote);
+  renderer.Render(currentDateTime, currentWeather, currentQuote);
+  dashboardRendered = true;
 }
 
 void loop() {
-  delay(15 * 60 * 1000UL);
+  const unsigned long now = millis();
+  if (now - lastDateTimePollMs >= 1000) {
+    lastDateTimePollMs = now;
+    SyncDateTimeLabels();
+  }
+  delay(50);
 }

@@ -8,8 +8,9 @@ constexpr const char* kDayNames[] = {"SUNDAY",   "MONDAY",  "TUESDAY", "WEDNESDA
                                      "THURSDAY", "FRIDAY",  "SATURDAY"};
 constexpr const char* kMonthAbbrev[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
                                         "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+constexpr const char* kBerlinTimezone = "CET-1CEST,M3.5.0,M10.5.0/3";
 
-bool FetchUtcTm(struct tm* out_tm) {
+bool FetchLocalTm(struct tm* out_tm) {
   if (out_tm == nullptr) {
     return false;
   }
@@ -23,9 +24,9 @@ bool FetchUtcTm(struct tm* out_tm) {
     return false;
   }
 #if defined(ESP32)
-  return gmtime_r(&now, out_tm) != nullptr;
+  return localtime_r(&now, out_tm) != nullptr;
 #else
-  struct tm* tm_ptr = gmtime(&now);
+  struct tm* tm_ptr = localtime(&now);
   if (tm_ptr == nullptr) {
     return false;
   }
@@ -42,33 +43,34 @@ String TwoDigit(int value) {
 
 }  // namespace
 
-void ConfigureUtcClock() {
+void ConfigureLocalClock() {
 #if defined(ESP32)
-  // 0 offset keeps the clock in UTC; requires Wi-Fi to be connected before call.
-  configTime(0, 0, "pool.ntp.org", "time.nist.gov", "time.google.com");
+  configTzTime(kBerlinTimezone, "pool.ntp.org", "time.nist.gov",
+               "time.google.com");
 #endif
 }
 
-String FormatUtcNow() {
+String FormatLocalNow() {
   struct tm timeinfo;
-  if (!FetchUtcTm(&timeinfo)) {
-    return String("UTC time unavailable");
+  if (!FetchLocalTm(&timeinfo)) {
+    return String("Time unavailable");
   }
 
+  const char* tz_abbrev = timeinfo.tm_isdst ? "CEST" : "CET";
   char buffer[32];
-  snprintf(buffer, sizeof(buffer), "%04d-%02d-%02d %02d:%02d UTC",
+  snprintf(buffer, sizeof(buffer), "%04d-%02d-%02d %02d:%02d %s",
            timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday,
-           timeinfo.tm_hour, timeinfo.tm_min);
+           timeinfo.tm_hour, timeinfo.tm_min, tz_abbrev);
   return String(buffer);
 }
 
-UtcHeaderLabels GetUtcHeaderLabels() {
-  UtcHeaderLabels labels;
+DateTimeLabels GetDateTimeLabels() {
+  DateTimeLabels labels;
   struct tm timeinfo;
-  if (!FetchUtcTm(&timeinfo)) {
+  if (!FetchLocalTm(&timeinfo)) {
     labels.valid = false;
-    labels.dayLine = "UTC NOT SET";
-    labels.dateLine = "CONNECT WIFI FOR TIME";
+    labels.dayLine = "TIME NOT SET";
+    labels.dateLine = "CONNECT WIFI FOR NTP";
     labels.timeLine = "--:--";
     return labels;
   }

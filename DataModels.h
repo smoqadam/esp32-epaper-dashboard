@@ -1,7 +1,6 @@
 #pragma once
 
 #include <Arduino.h>
-#include <array>
 
 struct WeatherInfo {
   String location;
@@ -14,10 +13,7 @@ struct WeatherInfo {
   float windKph;
 };
 
-struct NewsArticle {
-  String headline;
-  String summary;
+struct Quote {
+  String text;
+  String author;
 };
-
-constexpr size_t kNewsItemCount = 3;
-using NewsFeed = std::array<NewsArticle, kNewsItemCount>;

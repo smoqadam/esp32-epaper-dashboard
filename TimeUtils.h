@@ -2,13 +2,13 @@
 
 #include <Arduino.h>
 
-struct UtcHeaderLabels {
+struct DateTimeLabels {
   String dayLine;
   String dateLine;
   String timeLine;
   bool valid;
 };
 
-void ConfigureUtcClock();
-String FormatUtcNow();
-UtcHeaderLabels GetUtcHeaderLabels();
+void ConfigureLocalClock();
+String FormatLocalNow();
+DateTimeLabels GetDateTimeLabels();
