@@ -26,4 +26,12 @@ NewsFeed GetNews() {
   }};
 }
 
+Quote GetQuote() {
+  Quote quote;
+  quote.text =
+      "Be yourself; everyone else is already taken.";
+  quote.author = "Oscar Wilde";
+  return quote;
+}
+
 }  // namespace DummyData

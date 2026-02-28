@@ -17,16 +17,14 @@ constexpr int16_t kWeatherDescBaseline = 132;
 constexpr int16_t kQuoteFirstLineY = 210;
 constexpr int16_t kQuoteSecondLineY = 240;
 constexpr int16_t kQuoteSidePadding = 18;
-constexpr const char* kQuoteText =
-    "Be yourself; everyone else is already taken.";
-constexpr const char* kQuoteAuthor = "- Oscar Wilde";
 }
 
 DashboardRenderer::DashboardRenderer(DisplayDriver& display)
     : display_(display) {}
 
 void DashboardRenderer::Render(const WeatherInfo& weather,
-                               const NewsFeed& news) {
+                               const NewsFeed& news,
+                               const Quote& quote) {
   (void)news;
   const UtcHeaderLabels utcLabels = GetUtcHeaderLabels();
   display_.setFullWindow();
@@ -46,7 +44,7 @@ void DashboardRenderer::Render(const WeatherInfo& weather,
                       kHorizontalDividerY, GxEPD_BLACK);
     DrawHeader(utcLabels);
     DrawWeatherBlock(weather);
-    DrawQuoteBlock();
+    DrawQuoteBlock(quote);
   } while (display_.nextPage());
 }
 
@@ -97,22 +95,29 @@ void DashboardRenderer::DrawWeatherBlock(const WeatherInfo& weather) {
 }
 
 
-void DashboardRenderer::DrawQuoteBlock() {
+void DashboardRenderer::DrawQuoteBlock(const Quote& quote) {
   const int16_t quoteX0 = kBorderOffset + kQuoteSidePadding;
   const int16_t quoteX1 = display_.width() - kBorderOffset - kQuoteSidePadding;
-  const int16_t maxWidth = quoteX1 - quoteX0;
   const int16_t lineHeight = 28; // adjust to match FreeSans12pt7b line height
 
   display_.setFont(&FreeSans12pt7b);
 
   // Draw wrapped + centered quote text, returns the Y after last line
-  int16_t nextY = DrawWrappedCentered(kQuoteText, quoteX0, quoteX1, kQuoteFirstLineY, lineHeight);
+  if (quote.text.isEmpty()) {
+    return;
+  }
+  int16_t nextY = DrawWrappedCentered(quote.text.c_str(), quoteX0, quoteX1,
+                                      kQuoteFirstLineY, lineHeight);
 
   // Draw author line below the quote with a small gap
   nextY += 8; // gap between quote and author
-  int16_t textX = CenterTextXInBox(kQuoteAuthor, quoteX0, quoteX1);
+  if (quote.author.isEmpty()) {
+    return;
+  }
+  String authorLine = "- " + quote.author;
+  int16_t textX = CenterTextXInBox(authorLine, quoteX0, quoteX1);
   display_.setCursor(textX, nextY);
-  display_.print(kQuoteAuthor);
+  display_.print(authorLine);
 }
 
 int16_t DashboardRenderer::DrawWrappedCentered(const char* text, int16_t x0, int16_t x1, int16_t startY, int16_t lineHeight) {
@@ -180,5 +185,3 @@ int16_t DashboardRenderer::CenterTextXInBox(const String& text, int16_t xStart,
   }
   return centered;
 }
-
-
