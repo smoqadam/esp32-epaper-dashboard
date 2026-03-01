@@ -2,11 +2,12 @@
 #include <GxEPD2_BW.h>
 #include <WiFi.h>
 
-#include "DashboardRenderer.h"
-#include "DisplayConfig.h"
-#include "QuoteFetcher.h"
-#include "TimeUtils.h"
-#include "secrets.h"
+#include "config/DisplayConfig.h"
+#include "renderer/DashboardRenderer.h"
+#include "data/QuoteFetcher.h"
+#include "data/DateTime.h"
+#include "data/DataModels.h"
+#include "config/secrets.h"
 
 DisplayDriver display(GxEPD2_420_GDEY042T81(DisplayPins::kCS, DisplayPins::kDC,
                                             DisplayPins::kRST, DisplayPins::kBUSY));
@@ -14,7 +15,7 @@ DisplayDriver display(GxEPD2_420_GDEY042T81(DisplayPins::kCS, DisplayPins::kDC,
 DashboardRenderer renderer(display);
 WeatherInfo currentWeather{};
 Quote currentQuote{};
-DateTimeLabels currentDateTime{};
+DateTime currentDateTime{};
 QuoteFetcher quoteFetcher;
 bool dateTimeInitialized = false;
 bool dashboardRendered = false;
@@ -51,21 +52,26 @@ bool EnsureWifiConnected() {
   return false;
 }
 
-void SyncDateTimeLabels() {
-  DateTimeLabels labels = GetDateTimeLabels();
-  if (!labels.valid) {
+void SyncDateTime() {
+  DateTime latest = GetLocalDateTime();
+  if (!latest.valid) {
     return;
   }
 
-  const bool changed = !dateTimeInitialized ||
-                       labels.dayLine != currentDateTime.dayLine ||
-                       labels.dateLine != currentDateTime.dateLine ||
-                       labels.timeLine != currentDateTime.timeLine;
+  const bool changed =
+      !dateTimeInitialized ||
+      latest.weekday != currentDateTime.weekday ||
+      latest.day != currentDateTime.day ||
+      latest.month != currentDateTime.month ||
+      latest.year != currentDateTime.year ||
+      latest.hour != currentDateTime.hour ||
+      latest.minute != currentDateTime.minute ||
+      latest.isDst != currentDateTime.isDst;
   if (!changed) {
     return;
   }
 
-  currentDateTime = labels;
+  currentDateTime = latest;
   dateTimeInitialized = true;
   if (dashboardRendered) {
     renderer.UpdateDateTime(currentDateTime);
@@ -77,7 +83,7 @@ void setup() {
   display.init(115200, true, 2, false);
   const bool wifiReady = EnsureWifiConnected();
   ConfigureLocalClock();
-  SyncDateTimeLabels();
+  SyncDateTime();
 
   Quote fetchedQuote;
   if (wifiReady && quoteFetcher.FetchQuote(fetchedQuote)) {
@@ -94,7 +100,7 @@ void loop() {
   const unsigned long now = millis();
   if (now - lastDateTimePollMs >= 1000) {
     lastDateTimePollMs = now;
-    SyncDateTimeLabels();
+    SyncDateTime();
   }
   delay(50);
 }

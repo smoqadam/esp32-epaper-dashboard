@@ -1,4 +1,4 @@
-#include <Icons.h>
+#include "Icons.h"
 
 namespace {
 constexpr uint16_t kIconWidth = 72;

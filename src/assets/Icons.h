@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 
-#include "DataModels.h"
+#include "../data/DataModels.h"
 
 struct IconAsset {
   const unsigned char* data;
